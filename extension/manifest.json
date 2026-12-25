@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Follow Auto",
+  "version": "1.0.0",
+  "description": "Adds a Start/Stop panel to X followers and following lists that follows the listed accounts one by one.",
+  "minimum_chrome_version": "111",
+  "permissions": ["storage"],
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_title": "Follow Auto", "default_popup": "popup.html" },
+  "content_scripts": [
+    {
+      "matches": ["https://x.com/*", "https://twitter.com/*"],
+      "js": ["config.js", "i18n.js", "selectors.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

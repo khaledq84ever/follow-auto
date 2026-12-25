@@ -1,0 +1,11 @@
+:root { color-scheme: light dark; }
+body { width: 300px; margin: 0; padding: 16px; box-sizing: border-box; font: 14px/1.45 system-ui, sans-serif; }
+h1 { font-size: 18px; margin: 0 0 8px; }
+p { margin: 0 0 12px; }
+.risk { padding: 8px 10px; border-radius: 8px; background: light-dark(#fff0e0, #46301a); }
+label { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 36px; }
+input[type=number] { width: 72px; }
+input, select { font: inherit; }
+button { width: 100%; margin: 10px 0 6px; padding: 9px; border: 0; border-radius: 8px; font: inherit; font-weight: 600;
+  cursor: pointer; background: light-dark(#15202b, #f7f9f9); color: light-dark(#fff, #15202b); }
+#msg { min-height: 20px; margin-bottom: 6px; }

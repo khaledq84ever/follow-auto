@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Follow Auto</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<h1 data-t="title"></h1>
+<p data-t="how"></p>
+<p class="risk" data-t="risk"></p>
+<form novalidate>
+  <label><span data-t="delaySec"></span><input type="number" name="delaySec" inputmode="numeric"></label>
+  <label><span data-t="maxRun"></span><input type="number" name="maxRun" inputmode="numeric"></label>
+  <label><span data-t="maxDay"></span><input type="number" name="maxDay" inputmode="numeric"></label>
+  <label><span data-t="skipNoPhoto"></span><input type="checkbox" name="skipNoPhoto"></label>
+  <label><span data-t="skipNoBio"></span><input type="checkbox" name="skipNoBio"></label>
+  <label><span data-t="lang"></span><select name="lang"><option value="en">English</option><option value="ar">العربية</option></select></label>
+  <button data-t="save"></button>
+  <p id="msg" role="status"></p>
+</form>
+<p><span data-t="used"></span>: <b id="used"></b></p>
+<script src="config.js"></script>
+<script src="i18n.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>

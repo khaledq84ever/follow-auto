@@ -1,0 +1,50 @@
+<!doctype html><meta charset="utf-8"><title>Fake X list</title>
+<style>body{margin:0;font:14px sans-serif}[data-testid=primaryColumn]{width:600px;margin:auto}
+#list{position:relative}[data-testid=UserCell]{position:absolute;height:120px;width:100%;box-sizing:border-box;border:1px solid #ccc;background:#fff;text-align:start}
+aside{position:fixed;top:0;right:0}</style>
+<div data-testid="primaryColumn"><div id="list"></div></div>
+<aside data-testid="sidebarColumn"><div data-testid="UserCell"><button data-testid="999-follow">Follow</button></div></aside>
+<script>
+// Imitates X: rows load in batches and only rows near the screen exist.
+const q = new URLSearchParams(location.search);
+const total = +(q.get('n') ?? 5), mode = q.get('mode') ?? '';
+const users = Array.from({ length: total }, (_, i) => ({ id: String(100 + i), state: 'follow', photo: true, bio: true }));
+const each = (k, f) => (q.get(k) ?? '').split(',').filter(Boolean).forEach((i) => f(users[i]));
+each('followed', (u) => u.state = 'unfollow'); each('requested', (u) => u.state = 'cancel');
+each('nophoto', (u) => u.photo = false); each('nobio', (u) => u.bio = false); each('private', (u) => u.locked = true);
+window.clicks = []; window.times = [];
+let loaded = Math.min(8, total);
+const list = document.getElementById('list'), H = 120;
+const add = (p, tag, attrs = {}, text = '') => { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.textContent = text; p.append(e); return e; };
+function toast(text) { add(document.body, 'div', { 'data-testid': 'toast' }, text); }
+function click(u) {
+  clicks.push(u.id); times.push(Date.now());
+  if (u.state !== 'follow') { u.state = 'follow'; return draw(); }
+  if (mode === 'dead') return;
+  if (mode === 'limit' && clicks.length === 2) return toast('You are unable to follow more people at this time.');
+  if (mode === 'login' && clicks.length === 2) return history.pushState({}, '', '/i/flow/login');
+  u.state = u.locked ? 'cancel' : 'unfollow'; draw();
+  if (mode === 'revert') setTimeout(() => { u.state = 'follow'; draw(); }, 500);
+}
+function draw() {
+  list.replaceChildren(); list.style.height = loaded * H + 'px';
+  users.slice(0, loaded).forEach((u, i) => {
+    if (i * H < scrollY - 300 || i * H > scrollY + innerHeight + 300) return;
+    const c = add(list, 'button', { 'data-testid': 'UserCell' }); c.style.top = i * H + 'px';
+    const a = add(c, 'a', { href: '#' });
+    add(a, 'img', { src: u.photo ? 'https://pbs.twimg.com/profile_images/1/a.jpg' : 'https://abs.twimg.com/sticky/default_profile_images/default_profile_normal.png', width: 20 });
+    add(a, 'div', { dir: 'auto' }, 'User ' + u.id);
+    const b = add(c, 'button', { 'data-testid': u.id + '-' + u.state, 'aria-describedby': 'd' + u.id }, u.state === 'follow' ? 'متابعة' : 'يتابع');
+    b.onclick = () => click(u);
+    add(c, 'div', { id: 'd' + u.id, dir: 'auto', style: 'display:none' }, 'Click to follow');
+    if (u.bio) add(c, 'div', { dir: 'auto' }, 'My bio');
+  });
+}
+addEventListener('scroll', () => {
+  draw();
+  if (loaded < total && scrollY + innerHeight > loaded * H - 200) setTimeout(() => { loaded = Math.min(total, loaded + 8); draw(); }, 100);
+});
+draw();
+if (mode === 'listerror') add(document.querySelector('[data-testid=primaryColumn]'), 'button', {}, 'Retry');
+document.querySelector('aside button').onclick = () => { clicks.push('999'); };
+</script>
