@@ -1,5 +1,7 @@
 # Follow Auto
 
+[![Tests](https://github.com/khaledq84ever/follow-auto/actions/workflows/test.yml/badge.svg)](https://github.com/khaledq84ever/follow-auto/actions/workflows/test.yml)
+
 A Chrome and Edge extension. Open a Followers or Following list on X, click
 **Start**, and it follows the accounts in the list one by one.
 
