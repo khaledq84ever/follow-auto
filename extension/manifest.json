@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Follow Auto",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Adds a Start/Stop panel to X followers and following lists that follows the listed accounts one by one.",
   "minimum_chrome_version": "111",
   "permissions": ["storage"],

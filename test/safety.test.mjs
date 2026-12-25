@@ -52,6 +52,19 @@ test('safety and settings', { concurrency: 3 }, async (t) => {
       assert.ok(next > 75 && next <= 90, String(next));
       if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/panel2.png` });
     }),
+    it('timer changed during a run is used from the next wait', { settings: { delaySec: 4 } }, async (app) => {
+      const p = await app.list('n=4');
+      await button(p).click();
+      await status(p, 'Waiting');
+      const timer = p.locator('#follow-auto-panel .timer input');
+      await timer.fill('1');
+      await timer.press('Tab');
+      await status(p, 'Finished');
+      const t = await p.evaluate(() => window.times);
+      assert.equal(t.length, 4);
+      assert.ok(t[1] - t[0] >= 3900, `current wait is kept: ${t}`);
+      assert.ok(t[3] - t[2] < 3500, `next wait is shorter: ${t}`);
+    }),
     it('reports a list X could not load', {}, async (app) => {
       const p = await app.list('n=0&mode=listerror');
       await button(p).click();

@@ -8,13 +8,22 @@ globalThis.FA = globalThis.FA || {};
   const clean = (s) => (s ?? '').replace(/[\u200e\u200f\u2066-\u2069]/g, '').trim();
   const sets = Object.fromEntries(Object.entries(FA.LABELS).map(([k, v]) => [k, new Set(v)]));
 
+  // Two of X's translations of "cancel request" leave out the @ and end with the name.
+  const noAt = FA.LABELS.pending.filter((t) => !t.includes('@') && t.endsWith('{h}')).map((t) => t.slice(0, -3));
+
   // ----- new layout: the button is known only by its label, "Follow @name" -----
   function readButton(button) {
     const label = clean(button.getAttribute('aria-label'));
+    const start = noAt.find((t) => label.startsWith(t));
+    if (start && /^\w{1,15}$/.test(label.slice(start.length))) {
+      return { id: label.slice(start.length).toLowerCase(), state: 'pending', button };
+    }
     const m = /@([A-Za-z0-9_]{1,15})|([A-Za-z0-9_]{1,15})@/.exec(label);
     if (!m) return null;
     const name = m[1] ?? m[2];
-    const text = label.replace(name, '{h}');
+    // Cut the name out by position: "Follow @Follow" is a real possibility.
+    const at = m.index + (m[1] ? 1 : 0);
+    const text = `${label.slice(0, at)}{h}${label.slice(at + name.length)}`;
     // Every button that undoes something opens a dialog first. Follow does not.
     const undo = button.getAttribute('aria-haspopup') === 'dialog';
     let state = null;
@@ -27,7 +36,7 @@ globalThis.FA = globalThis.FA || {};
 
   function newRows() {
     const owner = LIST.exec(location.pathname)?.[1].toLowerCase();
-    return [...document.querySelectorAll('button[aria-label*="@"], [role="button"][aria-label*="@"]')]
+    return [...document.querySelectorAll('button[aria-label], [role="button"][aria-label]')]
       .filter((b) => !b.closest(SIDE))
       .map(readButton)
       .filter((r) => r && r.id !== owner); // the owner's own button is not in the list
