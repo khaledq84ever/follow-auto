@@ -35,3 +35,10 @@ test('a button that opens a dialog, or has unknown wording, is never "follow"', 
   for (const text of FA.LABELS.follow) assert.notEqual(read(text.replace('{h}', 'bob'), true)?.state, 'follow');
   for (const text of ['Block @bob', 'Remove @bob', 'More about @bob', '@bob']) assert.equal(read(text, false), null);
 });
+
+test('X\'s real warnings are recognised in every language, normal messages are not', () => {
+  for (const text of FA.LABELS.warnings) assert.ok(FA.page.isLimitText(text), text);
+  for (const text of ['A follow request has been sent to @bob and is pending their approval.', '@bob has been muted.', 'Your post was sent.', 'Copied to clipboard']) {
+    assert.equal(FA.page.isLimitText(text), false, text);
+  }
+});

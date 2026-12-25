@@ -74,7 +74,8 @@ export async function open({ fast = true, settings, storage } = {}) {
   return app;
 }
 
-export const button = (p) => p.locator('#follow-auto-panel button');
+export const button = (p) => p.locator('#follow-auto-panel button.main');
+export const unfollow = (p) => p.locator('#follow-auto-panel button.unfollow');
 export const value = (p, k) => p.locator(`#follow-auto-panel [data-v=${k}]`).textContent();
 export const status = (p, text, timeout = 25000) =>
   p.locator('#follow-auto-panel .status').filter({ hasText: text }).waitFor({ timeout });

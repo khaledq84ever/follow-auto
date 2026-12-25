@@ -12,15 +12,31 @@ const box = q.has('inner') ? document.getElementById('box') : null; box?.classLi
 const users = Array.from({ length: total }, (_, i) => ({ id: String(100 + i), state: 'follow', photo: true, bio: true }));
 const each = (k, f) => (q.get(k) ?? '').split(',').filter(Boolean).forEach((i) => f(users[i]));
 each('followed', (u) => u.state = 'unfollow'); each('requested', (u) => u.state = 'cancel');
-each('nophoto', (u) => u.photo = false); each('nobio', (u) => u.bio = false); each('private', (u) => u.locked = true);
+each('nophoto', (u) => u.photo = false); each('nobio', (u) => u.bio = false); each('mutual', (u) => u.mutual = true); each('private', (u) => u.locked = true);
 window.clicks = []; window.times = [];
 let loaded = Math.min(8, total);
 const list = document.getElementById('list'), H = 120;
 const add = (p, tag, attrs = {}, text = '') => { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.textContent = text; p.append(e); return e; };
 function toast(text) { add(document.body, 'div', old ? { 'data-testid': 'toast' } : { 'data-sonner-toast': '', style: 'position:fixed;bottom:0;right:0' }, text); }
+const asks = [];
+function ask(u) {
+  asks.push(u.id);
+  if (mode === 'nobox') return;
+  const who = mode === 'wrongbox' ? 'User_999' : 'User_' + u.id;
+  const d = add(document.body, 'div', { role: old ? 'dialog' : 'alertdialog', style: 'position:fixed;top:90px;right:0;background:#eee' });
+  add(d, 'h2', {}, old ? 'Unfollow?' : (q.get('lang') === 'ar' ? 'هل تريد إلغاء متابعة {h}@؟' : 'Unfollow @{h}?').replace('{h}', who));
+  add(d, 'button', {}, q.get('lang') === 'ar' ? 'إلغاء' : 'Cancel').onclick = () => { d.remove(); };
+  const b = add(d, 'button', old ? { 'data-testid': 'confirmationSheetConfirm' } : {}, q.get('lang') === 'ar' ? 'إلغاء المتابعة' : 'Unfollow');
+  b.onclick = () => {
+    d.remove(); window.unfollowed.push(u.id); times.push(Date.now());
+    if (mode === 'unlimit') return toast('Quelque chose a mal tourné');
+    u.state = 'follow'; draw();
+  };
+}
+window.unfollowed = []; window.asks = asks;
 function click(u) {
   clicks.push(u.id); times.push(Date.now());
-  if (u.state !== 'follow') { u.state = 'follow'; return draw(); }
+  if (u.state !== 'follow') return ask(u);
   if (mode === 'dead') return;
   if (mode === 'limit' && clicks.length === 2) return toast('You are unable to follow more people at this time.');
   if (mode === 'login' && clicks.length === 2) return history.pushState({}, '', '/i/flow/login');
@@ -42,6 +58,7 @@ function oldRow(u) {
   const a = add(c, 'a', { href: '#' });
   add(a, 'img', { src: pic(u), width: 20 });
   add(a, 'div', { dir: 'auto' }, 'User ' + u.id);
+  if (u.mutual) add(c, 'span', { 'data-testid': 'userFollowIndicator' }, 'Follows you');
   const b = add(c, 'button', { 'data-testid': u.id + '-' + u.state, 'aria-describedby': 'd' + u.id }, u.state === 'follow' ? 'متابعة' : 'يتابع');
   b.onclick = () => click(u);
   add(c, 'div', { id: 'd' + u.id, dir: 'auto', style: 'display:none' }, 'Click to follow');
@@ -60,7 +77,7 @@ function followButton(p, name, state, onclick) {
 function newRow(u) {
   const c = add(list, 'div', { class: 'row' }), name = 'User_' + u.id;
   const a = add(c, 'a', { href: '#' }); add(a, 'img', { src: pic(u), width: 20 });
-  const t = add(c, 'div'); add(add(t, 'a', { href: '#' }), 'span', {}, name); add(t, 'span', {}, '@' + name); add(t, 'span', {}, 'Follows you');
+  const t = add(c, 'div'); add(add(t, 'a', { href: '#' }), 'span', {}, name); add(t, 'span', {}, '@' + name); if (u.mutual) add(t, 'span', {}, q.get('lang') === 'ar' ? 'يُتابعك' : 'Follows you');
   followButton(t, name, u.state, () => click(u));
   if (u.bio) add(c, 'div', { dir: 'auto' }, 'My bio');
   return c;

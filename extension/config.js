@@ -12,6 +12,7 @@ FA.TIMING = {
   settleMs: 2500, // X can undo a follow just after showing it, so check again
   scrollMs: 2000, // wait after each scroll for more accounts
   idleScrolls: 4, // scrolls with nothing new before the list counts as finished
+  armMs: 6000, // time to click Unfollow a second time
   maxFailures: 2, // unconfirmed clicks in a row before stopping
 };
 
@@ -19,6 +20,7 @@ FA.cleanSettings = (raw = {}) => {
   const out = {
     skipNoPhoto: raw.skipNoPhoto === true,
     skipNoBio: raw.skipNoBio === true,
+    keepFollowers: raw.keepFollowers !== false, // on unless switched off
     lang: raw.lang === 'ar' ? 'ar' : 'en',
   };
   for (const [key, { min, max, def }] of Object.entries(FA.LIMITS)) {

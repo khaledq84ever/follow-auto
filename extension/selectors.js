@@ -72,14 +72,35 @@ globalThis.FA = globalThis.FA || {};
   const state = (id) => rows().find((r) => r.id === id)?.state ?? null;
 
   FA.page = {
+    isFollowingPage: () => LIST.exec(location.pathname)?.[2] === 'following',
     isListPage: (path = location.pathname) => LIST.test(path),
     rows,
     find: (id) => rows().find((r) => r.id === id) ?? null,
     isFollowed: (id) => ['following', 'pending'].includes(state(id)),
+    // The row can also disappear once the account is unfollowed.
+    isUnfollowed: (id) => !['following', 'pending'].includes(state(id)) && !FA.page.unfollowConfirm(id),
     isPending: (id) => state(id) === 'pending',
 
     hasPhoto: (row) => ![...(row.cell ?? newCell(row)).querySelectorAll('img')]
       .some((i) => i.src.includes('default_profile')),
+
+    followsMe: (row) => [...(row.cell ?? newCell(row)).querySelectorAll('*')].some((el) =>
+      el.dataset.testid === 'userFollowIndicator' ||
+      (!el.closest('a, button') || el.closest('a, button') === row.cell) && sets.followsYou.has(clean(el.textContent))),
+
+    // X asks before unfollowing. Return that box's own Unfollow button, and
+    // only when the box is about this account.
+    unfollowConfirm(id) {
+      const old = document.querySelector('[data-testid="confirmationSheetConfirm"]');
+      if (old && oldCells().length) return old;
+      for (const box of document.querySelectorAll('[role="dialog"], [role="alertdialog"]')) {
+        const text = clean(box.textContent).toLowerCase();
+        const named = FA.LABELS.unfollowTitle.some((t) => text.includes(t.replace('{h}', id).toLowerCase()));
+        const go = [...box.querySelectorAll('button')].find((b) => sets.unfollowButton.has(clean(b.textContent)));
+        if (named && go) return go;
+      }
+      return null;
+    },
 
     // The bio has no mark of its own: it is the text left after names,
     // buttons, badges and hidden notes are taken away.
@@ -120,9 +141,10 @@ globalThis.FA = globalThis.FA || {};
     notices: () => [...document.querySelectorAll(
       '[data-testid="toast"], [data-sonner-toast], [role="dialog"], [role="alertdialog"]')]
       .filter((el) => !el.closest('aside') && el.getClientRects().length)
-      .map((el) => ({ el, text: clean(el.textContent).slice(0, 200) })),
+      .map((el) => ({ el, text: clean(el.textContent).slice(0, 400) })),
 
-    isLimitText: (text) =>
+    // X's real messages in every language, then common words as a backup.
+    isLimitText: (text) => FA.LABELS.warnings.some((w) => text.includes(w)) ||
       /limit|unable to follow|unusual|suspicious|automated|suspend|locked|try again|الحد|لا يمكنك|غير معتاد|مشبوه|آلي|تعليق|مقفل|حاول مرة|المحاولة/i.test(text),
 
     listFailed: () => [...document.querySelectorAll('button, [role="button"]')]
