@@ -21,6 +21,31 @@ test('following', { concurrency: 3 }, async (t) => {
       assert.equal(await value(p, 'skipped'), '2');
       assert.equal(await value(p, 'left'), '46');
     }),
+    it('old X layout still works', {}, async (app) => {
+      const p = await app.list('layout=old&n=6&followed=1&requested=3&private=4');
+      await button(p).click();
+      await status(p, 'Finished');
+      assert.deepEqual(await clicks(p), ['100', '102', '104', '105']);
+      assert.equal(await value(p, 'skipped'), '2');
+    }),
+    it('old X layout: photo and bio filters', { settings: { skipNoPhoto: true, skipNoBio: true } }, async (app) => {
+      const p = await app.list('layout=old&n=4&nophoto=0&nobio=2');
+      await button(p).click();
+      await status(p, 'Finished');
+      assert.deepEqual(await clicks(p), ['101', '103']);
+    }),
+    it('X in Arabic', {}, async (app) => {
+      const p = await app.list('lang=ar&n=4&followed=0&requested=2');
+      await button(p).click();
+      await status(p, 'Finished');
+      assert.deepEqual(await clicks(p), ['101', '103']);
+    }),
+    it('list inside its own scroll box', { settings: { maxRun: 100 } }, async (app) => {
+      const p = await app.list('inner=1&n=20&followed=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17');
+      await button(p).click();
+      await status(p, 'Finished', 40000);
+      assert.deepEqual(await clicks(p), ['118', '119']);
+    }),
     it('waits the chosen delay between follows', { settings: { delaySec: 3 } }, async (app) => {
       const p = await app.list('n=3');
       await button(p).click();

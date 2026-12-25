@@ -1,55 +1,127 @@
 // Everything that depends on how X builds its page. If X changes, fix it here.
+// X has two layouts: a new one, and an older one that marks rows "UserCell".
 globalThis.FA = globalThis.FA || {};
 
-FA.page = {
-  isListPage: (path = location.pathname) =>
-    /^\/[A-Za-z0-9_]{1,15}\/(followers|following|verified_followers)\/?$/.test(path),
+(() => {
+  const LIST = /^\/([A-Za-z0-9_]{1,15})\/(followers|following|verified_followers|followers_you_follow)\/?$/;
+  const SIDE = 'aside, [data-testid="sidebarColumn"], [role="dialog"], [role="alertdialog"]';
+  const clean = (s) => (s ?? '').replace(/[\u200e\u200f\u2066-\u2069]/g, '').trim();
+  const sets = Object.fromEntries(Object.entries(FA.LABELS).map(([k, v]) => [k, new Set(v)]));
 
-  // Rows in the main column only, so the "Who to follow" sidebar is never used.
-  cells: () => [...document.querySelectorAll(
-    '[data-testid="primaryColumn"] [data-testid="UserCell"]')]
-    .filter((c) => !c.closest('aside, [data-testid="sidebarColumn"]')),
+  // ----- new layout: the button is known only by its label, "Follow @name" -----
+  function readButton(button) {
+    const label = clean(button.getAttribute('aria-label'));
+    const m = /@([A-Za-z0-9_]{1,15})|([A-Za-z0-9_]{1,15})@/.exec(label);
+    if (!m) return null;
+    const name = m[1] ?? m[2];
+    const text = label.replace(name, '{h}');
+    // Every button that undoes something opens a dialog first. Follow does not.
+    const undo = button.getAttribute('aria-haspopup') === 'dialog';
+    let state = null;
+    if (!undo && sets.follow.has(text)) state = 'follow';
+    else if (sets.pending.has(text)) state = 'pending';
+    else if (sets.blocked.has(text)) state = 'blocked';
+    else if (sets.following.has(text)) state = 'following';
+    return state && { id: name.toLowerCase(), state, button };
+  }
 
-  // Button ids look like "12345-follow", "12345-unfollow" or "12345-cancel".
-  read(cell) {
-    for (const el of cell.querySelectorAll('[data-testid]')) {
-      const m = /^(\d+)-(follow|unfollow|cancel|unblock)$/.exec(el.dataset.testid);
-      if (m) return { id: m[1], state: m[2], button: el, cell };
+  function newRows() {
+    const owner = LIST.exec(location.pathname)?.[1].toLowerCase();
+    return [...document.querySelectorAll('button[aria-label*="@"], [role="button"][aria-label*="@"]')]
+      .filter((b) => !b.closest(SIDE))
+      .map(readButton)
+      .filter((r) => r && r.id !== owner); // the owner's own button is not in the list
+  }
+
+  // The row is the largest block around the button with no other account's button.
+  function newCell(row) {
+    const others = newRows().filter((r) => r.id !== row.id).map((r) => r.button);
+    let cell = row.button;
+    while (cell.parentElement && !cell.parentElement.matches('main, body') &&
+      !others.some((b) => cell.parentElement.contains(b))) {
+      cell = cell.parentElement;
+      if (cell.matches('li, [data-index], [role="listitem"]')) break;
     }
-    return null;
-  },
+    return cell;
+  }
 
-  isFollowed: (id) => !!document.querySelector(
-    `[data-testid="primaryColumn"] :is([data-testid="${id}-unfollow"], [data-testid="${id}-cancel"])`),
+  // ----- old layout: "12345-follow", "12345-unfollow", "12345-cancel" -----
+  const OLD = { follow: 'follow', unfollow: 'following', cancel: 'pending', unblock: 'blocked' };
+  const oldCells = () => [...document.querySelectorAll('[data-testid="UserCell"]')].filter((c) => !c.closest(SIDE));
 
-  hasPhoto: (cell) => {
-    const img = cell.querySelector('img[src*="profile_images"], img[src*="default_profile"]');
-    return !!img && !img.src.includes('default_profile');
-  },
+  function oldRows() {
+    return oldCells().map((cell) => {
+      for (const el of cell.querySelectorAll('[data-testid]')) {
+        const m = /^(\d+)-(follow|unfollow|cancel|unblock)$/.exec(el.dataset.testid);
+        if (m) return { id: m[1], state: OLD[m[2]], button: el, cell };
+      }
+      return null;
+    }).filter(Boolean);
+  }
 
-  // The bio has no test id: it is the text outside links, buttons and badges.
-  hasBio: (cell) => [...cell.querySelectorAll('[dir="auto"]')].some((el) => {
-    const control = el.closest('a, button, [role="button"]');
-    if (control && control !== cell && cell.contains(control)) return false;
-    if (el.closest('[data-testid="userFollowIndicator"]')) return false;
-    if (el.id && cell.querySelector(`[aria-describedby~="${CSS.escape(el.id)}"]`)) return false;
-    return el.textContent.trim() !== '' || !!el.querySelector('img[alt]');
-  }),
+  const rows = () => (oldCells().length ? oldRows() : newRows());
+  const state = (id) => rows().find((r) => r.id === id)?.state ?? null;
 
-  needsLogin: () =>
-    /^\/(login|account\/access|i\/flow\/)/.test(location.pathname) ||
-    [...document.querySelectorAll('iframe')].some((f) =>
-      /arkoselabs|funcaptcha|recaptcha|hcaptcha/i.test(f.src) && f.getClientRects().length > 0),
+  FA.page = {
+    isListPage: (path = location.pathname) => LIST.test(path),
+    rows,
+    find: (id) => rows().find((r) => r.id === id) ?? null,
+    isFollowed: (id) => ['following', 'pending'].includes(state(id)),
+    isPending: (id) => state(id) === 'pending',
 
-  notice: () => {
-    const el = document.querySelector(
-      '[data-testid="toast"], [role="dialog"], [data-testid="confirmationSheetDialog"]');
-    return el ? el.textContent.trim().slice(0, 200) || '!' : null;
-  },
+    hasPhoto: (row) => ![...(row.cell ?? newCell(row)).querySelectorAll('img')]
+      .some((i) => i.src.includes('default_profile')),
 
-  isLimitText: (text) =>
-    /limit|unable to follow|unusual|suspicious|automated|suspend|locked|try again|الحد|لا يمكنك|غير معتاد|مشبوه|آلي|تعليق|مقفل|حاول مرة|المحاولة/i.test(text),
+    // The bio has no mark of its own: it is the text left after names,
+    // buttons, badges and hidden notes are taken away.
+    hasBio(row) {
+      const cell = row.cell ?? newCell(row);
+      const walk = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      while (walk.nextNode()) {
+        const el = walk.currentNode.parentElement;
+        const text = clean(walk.currentNode.data);
+        const control = el.closest('a, button, [role="button"]');
+        if (!text || sets.followsYou.has(text) || /^@\w{1,15}$/.test(text)) continue;
+        if (control && control !== cell && cell.contains(control)) continue;
+        if (el.closest('[aria-hidden="true"], .sr-only, [data-testid="userFollowIndicator"]')) continue;
+        if (el.getClientRects().length) return true;
+      }
+      return false;
+    },
 
-  listFailed: () => [...document.querySelectorAll('[data-testid="primaryColumn"] [role="button"], [data-testid="primaryColumn"] button')]
-    .some((b) => /^(retry|try again|إعادة المحاولة)$/i.test(b.textContent.trim())),
-};
+    // Works whether the window or a box inside the page scrolls.
+    scrollToTop() {
+      for (let el = rows()[0]?.button.parentElement; el; el = el.parentElement) {
+        if (el.scrollTop > 0) el.scrollTop = 0;
+      }
+      window.scrollTo(0, 0);
+    },
+    scrollDown() {
+      const last = rows().at(-1);
+      if (last) last.button.scrollIntoView({ block: 'start' });
+      else window.scrollBy(0, Math.round(innerHeight * 0.8));
+    },
+
+    needsLogin: () =>
+      /^\/(login|account\/access|i\/flow\/)/.test(location.pathname) ||
+      [...document.querySelectorAll('iframe')].some((f) =>
+        /arkoselabs|funcaptcha|recaptcha|hcaptcha/i.test(f.src) && f.getClientRects().length > 0),
+
+    // Messages and pop-ups on the page now.
+    notices: () => [...document.querySelectorAll(
+      '[data-testid="toast"], [data-sonner-toast], [role="dialog"], [role="alertdialog"]')]
+      .filter((el) => !el.closest('aside') && el.getClientRects().length)
+      .map((el) => ({ el, text: clean(el.textContent).slice(0, 200) })),
+
+    isLimitText: (text) =>
+      /limit|unable to follow|unusual|suspicious|automated|suspend|locked|try again|الحد|لا يمكنك|غير معتاد|مشبوه|آلي|تعليق|مقفل|حاول مرة|المحاولة/i.test(text),
+
+    listFailed: () => [...document.querySelectorAll('button, [role="button"]')]
+      .some((b) => !b.closest(SIDE) && sets.retry.has(clean(b.textContent))),
+
+    // Shown when no accounts are recognised. Counts only, no names.
+    describe: () => `old:${oldCells().length} new:${newRows().length} @:${
+      document.querySelectorAll('[aria-label*="@"]').length} buttons:${
+      document.querySelectorAll('button, [role="button"]').length} lang:${document.documentElement.lang || '?'}`,
+  };
+})();

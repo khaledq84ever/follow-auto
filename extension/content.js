@@ -19,6 +19,11 @@
       .row b { color: #f7f9f9; font-variant-numeric: tabular-nums; }
       .status { margin: 0 0 8px; overflow-wrap: anywhere; }
       .detail { margin: 0 0 8px; color: #ffd0a1; font-size: 13px; overflow-wrap: anywhere; }
+      .timer { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
+      .timer input { width: 76px; box-sizing: border-box; padding: 5px 7px; border: 1px solid #8899a6;
+        border-radius: 6px; background: #fff; color: #15202b; font: 14px system-ui, sans-serif; }
+      .timer input:focus-visible { outline: 2px solid #6cc4ff; outline-offset: 1px; }
+      .hint { margin: 2px 0 0; color: #c4ced6; font-size: 12px; }
       button { width: 100%; margin-top: 10px; padding: 9px; border: 0; border-radius: 8px; cursor: pointer;
         font: 600 14px system-ui, sans-serif; background: #f7f9f9; color: #15202b; }
       button.stop { background: #c62839; color: #fff; }
@@ -33,10 +38,13 @@
       <div class="row"><span data-t="skipped"></span><b data-v="skipped"></b></div>
       <div class="row"><span data-t="left"></span><b data-v="left"></b></div>
       <div class="row next"><span data-t="next"></span><b data-v="next"></b></div>
+      <label class="timer"><span data-t="timer"></span><input type="number" inputmode="numeric"></label>
+      <p class="hint" data-t="timerHint"></p>
       <button type="button"></button>
     </section>`;
   const $ = (s) => root.querySelector(s);
   const button = $('button');
+  const timer = $('.timer input');
 
   function setText(el, text) {
     if (el.textContent !== text) el.textContent = text;
@@ -68,6 +76,8 @@
   async function refresh() {
     const s = await FA.loadSettings();
     lang = s.lang;
+    if (root.activeElement !== timer) timer.value = s.delaySec;
+    if (run?.settings) run.settings.delaySec = s.delaySec;
     // During a run the limit chosen at Start stays in force.
     const max = run?.settings?.maxDay ?? s.maxDay;
     show({ left: Math.max(0, max - await FA.usedToday()) });
@@ -83,8 +93,8 @@
     if (page.needsLogin()) throw new End('login');
     if (run.stop) throw new End('stopped');
     if (location.pathname !== run.path) throw new End('left_page');
-    const text = page.notice();
-    if (text && page.isLimitText(text)) throw new End('blocked', text);
+    const limit = page.notices().find((n) => page.isLimitText(n.text));
+    if (limit) throw new End('blocked', limit.text);
   }
 
   // Wait in short steps so Stop and warnings are noticed quickly.
@@ -107,12 +117,17 @@
   }
 
   // A click cannot be taken back, so this finishes even after Stop is pressed.
-  async function confirmFollow(id) {
+  // `before` holds messages already open before the click.
+  async function confirmFollow(id, before) {
     const end = Date.now() + TIMING.confirmMs;
     const notice = () => {
       if (page.needsLogin()) throw new End('login');
-      const text = page.notice();
-      if (text) throw new End('blocked', text);
+      for (const { el, text } of page.notices()) {
+        if (before.has(el)) continue;
+        // X confirms a request to a private account with a message. That is fine.
+        const requested = page.isPending(id) || text.toLowerCase().includes(`@${id}`);
+        if (page.isLimitText(text) || !requested) throw new End('blocked', text || '!');
+      }
     };
     while (!page.isFollowed(id)) {
       notice();
@@ -138,7 +153,8 @@
     const seen = new Set();
     let idle = 0;
     let failures = 0;
-    window.scrollTo(0, 0);
+    let found = false;
+    page.scrollToTop();
 
     for (;;) {
       check();
@@ -146,12 +162,13 @@
       if (view.followed >= s.maxRun) throw new End('runLimit');
       await untilVisible();
 
-      const rows = page.cells().map(page.read).filter((r) => r && !seen.has(r.id));
+      const rows = page.rows().filter((r) => !seen.has(r.id));
+      found ||= rows.length > 0;
       let target = null;
       for (const row of rows) {
         const skip = row.state !== 'follow' ||
-          (s.skipNoPhoto && !page.hasPhoto(row.cell)) ||
-          (s.skipNoBio && !page.hasBio(row.cell));
+          (s.skipNoPhoto && !page.hasPhoto(row)) ||
+          (s.skipNoBio && !page.hasBio(row));
         if (!skip) { target = row; break; }
         seen.add(row.id);
         view.skipped++;
@@ -160,9 +177,9 @@
       if (!target) {
         idle = rows.length ? 0 : idle + 1;
         if (page.listFailed()) throw new End('listError');
-        if (idle > TIMING.idleScrolls) throw new End('done');
+        if (idle > TIMING.idleScrolls) throw found ? new End('done') : new End('notFound', page.describe());
         show({ status: 'working', next: null });
-        window.scrollBy(0, Math.round(innerHeight * 0.8));
+        page.scrollDown();
         await waitUntil(Date.now() + TIMING.scrollMs);
         continue;
       }
@@ -180,17 +197,18 @@
       check();
       seen.add(target.id);
       show({ status: 'following', next: null });
-      target.cell.scrollIntoView({ block: 'center' });
+      target.button.scrollIntoView({ block: 'center' });
       await chrome.storage.local.set({ lastFollowAt: Date.now() });
       check();
       // X may have redrawn the row: never click anything but this Follow button.
-      const now = target.cell.isConnected ? page.read(target.cell) : null;
-      if (now?.id !== target.id || now.state !== 'follow') {
+      const now = page.find(target.id);
+      if (now?.state !== 'follow') {
         seen.delete(target.id);
         continue;
       }
+      const before = new Set(page.notices().map((n) => n.el));
       now.button.click();
-      if (await confirmFollow(target.id)) {
+      if (await confirmFollow(target.id, before)) {
         failures = 0;
         await countFollow();
       } else if (++failures >= TIMING.maxFailures) {
@@ -220,6 +238,17 @@
     if (!e.isTrusted) return; // only a real click by the user, not the page
     if (run) { run.stop = true; render(); } else start();
   });
+
+  timer.addEventListener('change', async () => {
+    const { settings } = await chrome.storage.local.get('settings');
+    const saved = FA.cleanSettings({ ...settings, delaySec: timer.value });
+    timer.value = saved.delaySec; // show the value really used
+    await chrome.storage.local.set({ settings: saved });
+  });
+  // Typing in the timer must not trigger X's keyboard shortcuts.
+  for (const type of ['keydown', 'keypress', 'keyup']) {
+    host.addEventListener(type, (e) => e.stopPropagation());
+  }
 
   // ---------- page changes ----------
   // X switches pages without reloading, so watch the address.

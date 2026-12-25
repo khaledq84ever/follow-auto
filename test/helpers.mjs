@@ -21,7 +21,7 @@ export async function open({ fast = true, settings, storage } = {}) {
     const file = path.join(ext, 'config.js');
     let code = fs.readFileSync(file, 'utf8');
     for (const [from, to] of [['min: 15,', 'min: 1,'], ['confirmMs: 6000', 'confirmMs: 1200'],
-      ['settleMs: 1500', 'settleMs: 800'], ['scrollMs: 2000', 'scrollMs: 300']]) {
+      ['settleMs: 2500', 'settleMs: 800'], ['scrollMs: 2000', 'scrollMs: 300']]) {
       if (!code.includes(from)) throw new Error(`config.js no longer has "${from}"`);
       code = code.replace(from, to);
     }

@@ -2,14 +2,14 @@
 globalThis.FA = globalThis.FA || {};
 
 FA.LIMITS = {
-  delaySec: { min: 15, max: 600, def: 30 },
+  delaySec: { min: 15, max: 3600, def: 30 },
   maxRun: { min: 1, max: 100, def: 20 },
   maxDay: { min: 1, max: 400, def: 50 },
 };
 
 FA.TIMING = {
   confirmMs: 6000, // how long to wait for the button to change after a click
-  settleMs: 1500, // X can undo a follow just after showing it, so check again
+  settleMs: 2500, // X can undo a follow just after showing it, so check again
   scrollMs: 2000, // wait after each scroll for more accounts
   idleScrolls: 4, // scrolls with nothing new before the list counts as finished
   maxFailures: 2, // unconfirmed clicks in a row before stopping

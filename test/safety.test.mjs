@@ -29,6 +29,29 @@ test('safety and settings', { concurrency: 3 }, async (t) => {
       assert.equal((await clicks(p)).length, 2);
       assert.equal((await app.storage()).daily.count, 1);
     }),
+    it('says so when no accounts are recognised', {}, async (app) => {
+      const p = await app.list('n=5&mode=unknown');
+      await button(p).click();
+      await status(p, 'No accounts found');
+      assert.match(await p.locator('#follow-auto-panel .detail').textContent(), /old:0 new:0/);
+    }),
+    it('panel timer is saved, used, and kept within limits', { fast: false }, async (app) => {
+      const p = await app.list('n=3');
+      const timer = p.locator('#follow-auto-panel .timer input');
+      await timer.fill('5');
+      await timer.press('Tab');
+      await p.waitForFunction(() => document.querySelector('#follow-auto-panel').shadowRoot.querySelector('input').value === '15');
+      await timer.fill('90');
+      await timer.press('Tab');
+      await p.waitForTimeout(300);
+      assert.equal((await app.storage()).settings.delaySec, 90);
+      await p.bringToFront();
+      await button(p).click();
+      await status(p, 'Waiting');
+      const next = parseInt(await value(p, 'next'), 10);
+      assert.ok(next > 75 && next <= 90, String(next));
+      if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/panel2.png` });
+    }),
     it('reports a list X could not load', {}, async (app) => {
       const p = await app.list('n=0&mode=listerror');
       await button(p).click();

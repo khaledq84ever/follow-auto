@@ -27,6 +27,9 @@ They do not make it allowed or safe. Do not use an account you cannot lose.
 3. Keep that tab in front. It pauses when the tab is hidden.
 4. Click **Stop** at any time.
 
+The **Timer** box in the panel sets how many seconds to wait between follows.
+A change during a run is used from the next wait.
+
 For the first try, set "Most follows per run" to 1 and check the result.
 
 ## Settings
@@ -35,7 +38,7 @@ Click the extension icon.
 
 | Setting | Default | Allowed |
 |---|---|---|
-| Seconds between follows | 30 | 15 to 600 |
+| Seconds between follows | 30 | 15 to 3600 |
 | Most follows per run | 20 | 1 to 100 |
 | Most follows per day | 50 | 1 to 400 |
 | Skip accounts with no photo | off | |
@@ -48,8 +51,8 @@ anywhere. Settings and today's count stay in your browser.
 
 ## If it stops working
 
-X changes its page often. Everything that depends on X's page is in
-`extension/selectors.js`.
+If the panel says "No accounts found", X has probably changed its page. Everything that depends on X's page is in
+`extension/selectors.js`, and X's button wording is in `extension/labels.js`.
 
 ## Development
 
