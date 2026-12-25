@@ -21,4 +21,5 @@ with zipfile.ZipFile(root / "follow-auto.zip", "w", zipfile.ZIP_DEFLATED) as z:
     for f in sorted(ext.rglob("*")):
         if f.is_file():
             z.write(f, pathlib.Path("follow-auto") / f.relative_to(ext))
+    z.write(root / "LICENSE", "follow-auto/LICENSE")
 print("Built follow-auto.zip")

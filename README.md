@@ -60,3 +60,7 @@ If the panel says "No accounts found", X has probably changed its page. Everythi
     npx playwright install --no-shell chromium
     npm test          # uses a local fake page, never the real X
     npm run build     # icons and follow-auto.zip (needs Python with Pillow)
+
+## License
+
+[MIT](LICENSE)
